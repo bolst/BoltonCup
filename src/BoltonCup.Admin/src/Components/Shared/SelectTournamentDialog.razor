@@ -1,6 +1,10 @@
 @using BoltonCup.Admin.Services
+@using BoltonCup.Core.Exceptions
 @inject TournamentStateService TournamentState
 @inject IDialogService DialogService
+@inject ITournamentService TournamentService
+@inject ISnackbar Snackbar
+@inject ILogger<SelectTournamentDialog> Logger
 
 <MudDialog ContentClass="pa-0">
     <TitleContent>
@@ -13,13 +17,15 @@
         </div>
     </TitleContent>
     <DialogContent>
-        <div class="px-6 pb-3" style="min-width: 300px;">
+        <div class="px-6 pb-3 d-flex align-center" style="min-width: 300px; gap: 12px;">
             <MudTextField @bind-Value="_search" Placeholder="Search tournaments" FullWidth
                           Immediate Clearable Variant="Variant.Outlined" Margin="Margin.Dense"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Search" />
+            <MudSwitch T="bool" Value="_showArchived" ValueChanged="OnShowArchivedChanged" Color="Color.Primary"
+                       Label="Show archived" Class="flex-shrink-0" />
         </div>
 
-        <MudTable T="Tournament" Items="_tournaments" Filter="Matches" Dense Hover
+        <MudTable T="Tournament" Items="@(_showArchived ? _archivedTournaments : _tournaments)" Filter="Matches" Dense Hover
                   Elevation="0" FixedHeader Height="420px" Breakpoint="Breakpoint.None"
                   Class="mud-width-full" HeaderClass="gray lighten-2"
                   RowStyleFunc="RowStyleFunc" Square>
@@ -33,7 +39,21 @@
                 <MudTd DataLabel="Name">
                     <div class="d-flex align-center gap-2">
                         <BoltonCupImage Src="@context.Logo" Width="32" />
-                        <MudLink Color="Color.Info" Underline="Underline.Always" OnClick="@(() => Select(context))">@context.Name</MudLink>
+                        @if (context.IsArchived)
+                        {
+                            <MudText Typo="Typo.body2">@context.Name</MudText>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                     Icon="@Icons.Material.Rounded.Archive">Archived</MudChip>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Rounded.Unarchive" Disabled="@(_unarchivingId is not null)"
+                                       OnClick="@(() => UnarchiveAsync(context))">
+                                Unarchive
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudLink Color="Color.Info" Underline="Underline.Always" OnClick="@(() => Select(context))">@context.Name</MudLink>
+                        }
                         @if (!context.IsVisible)
                         {
                             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
@@ -63,14 +83,56 @@
     private IReadOnlyList<Tournament> _tournaments = [];
     private int? _currentId;
     private string? _search;
+    bool _showArchived;
+    IReadOnlyList<Tournament> _archivedTournaments = [];
+    int? _unarchivingId;
 
     protected override async Task OnInitializedAsync()
     {
         _currentId = (await TournamentState.GetCurrentAsync())?.Id;
-        // Keep the current tournament pinned to the top; the service list is already date-ordered.
-        _tournaments = (await TournamentState.GetTournamentsAsync())
-            .OrderByDescending(t => t.Id == _currentId)
-            .ToList();
+        await LoadTournamentsAsync();
+    }
+
+    // Keeps the current tournament pinned to the top; the service list is already date-ordered.
+    async Task LoadTournamentsAsync() => _tournaments = (await TournamentState.GetTournamentsAsync())
+        .OrderByDescending(t => t.Id == _currentId)
+        .ToList();
+
+    async Task OnShowArchivedChanged(bool showArchived)
+    {
+        _showArchived = showArchived;
+        if (showArchived)
+        {
+            _archivedTournaments = await TournamentState.GetArchivedTournamentsAsync();
+        }
+    }
+
+    async Task UnarchiveAsync(Tournament tournament)
+    {
+        _unarchivingId = tournament.Id;
+        try
+        {
+            await TournamentService.UnarchiveAsync(tournament.Id);
+            Snackbar.Add($"{tournament.Name} restored.", Severity.Success);
+            _showArchived = false;
+        }
+        catch (EntityNotFoundException)
+        {
+            Snackbar.Add($"{tournament.Name} is no longer archived.", Severity.Info);
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Failed to unarchive tournament {TournamentId}", tournament.Id);
+            Snackbar.Add($"Couldn't restore {tournament.Name}. Try again.", Severity.Error);
+        }
+        finally
+        {
+            _unarchivingId = null;
+        }
+
+        TournamentState.NotifyTournamentsChanged();
+        await LoadTournamentsAsync();
+        _archivedTournaments = await TournamentState.GetArchivedTournamentsAsync();
     }
 
     private bool Matches(Tournament tournament)

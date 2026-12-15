@@ -1,16 +1,23 @@
 @page "/"
 @using BoltonCup.Admin.Services
+@using BoltonCup.Core.Exceptions
 @inject IDbContextFactory<BoltonCupDbContext> DbContextFactory
 @inject ITournamentService TournamentService
 @inject TournamentStateService TournamentState
 @inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject ILogger<Home> Logger
 @implements IDisposable
 
 <MudTabs Rounded MinimumTabWidth="20px" Class="mud-width-full">
 
     <MudTabPanel Icon="@Icons.Material.Rounded.Settings" Text="Configuration">
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-            @if (_config is null)
+            @if (_noTournaments)
+            {
+                <MudAlert Severity="Severity.Info">@NoTournamentsMessage</MudAlert>
+            }
+            else if (_config is null)
             {
                 <MudStack Spacing="4">
                     <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="140px" />
@@ -164,6 +171,27 @@
                         </MudGrid>
                     </MudPaper>
 
+                    @* ---------- Archive ---------- *@
+                    <MudPaper Elevation="0" Class="pa-6 rounded-lg border mud-border-lines-default">
+                        <div class="d-flex align-center justify-space-between flex-wrap" style="gap: 16px;">
+                            <div>
+                                <div class="d-flex align-center mb-1" style="gap: 10px;">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Archive" Color="Color.Error" />
+                                    <MudText Typo="Typo.h6">Archive</MudText>
+                                </div>
+                                <MudText Typo="Typo.caption" Style="opacity:.7;">
+                                    @(CanArchive
+                                        ? "Removes this tournament and its games, teams, players and stats from the site and the admin. Restore it from the tournament picker."
+                                        : ArchiveBlockedMessage)
+                                </MudText>
+                            </div>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Rounded.Archive"
+                                       Disabled="@(!CanArchive || _archiving)" OnClick="@ArchiveAsync">
+                                @(_archiving ? "Archiving…" : "Archive tournament")
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+
                     @* ---------- Registration limits & fees ---------- *@
                     <MudPaper Elevation="0" Class="pa-6 rounded-lg border mud-border-lines-default">
                         <div class="d-flex align-center mb-4" style="gap: 10px;">
@@ -239,7 +267,11 @@
                 <MudIconButton OnClick="@LoadDashboardAsync" Icon="@Icons.Material.Rounded.Refresh" Disabled="@_loading" />
             </div>
 
-            @if (_loading)
+            @if (_noTournaments)
+            {
+                <MudAlert Severity="Severity.Info">@NoTournamentsMessage</MudAlert>
+            }
+            else if (_loading)
             {
                 <MudGrid>
                     @for (var i = 0; i < 8; i++)
@@ -379,11 +411,18 @@
         });
     }
 
+    const string NoTournamentsMessage = "No tournaments yet. Create one from the tournament picker.";
+
+    bool _noTournaments;
+
     private async Task LoadConfigAsync()
     {
         var current = await TournamentState.GetCurrentAsync();
+        _noTournaments = current is null;
         if (current is null)
         {
+            _config = null;
+            StateHasChanged();
             return;
         }
 
@@ -397,6 +436,7 @@
             return;
         }
 
+        RememberSavedArchiveBlockers();
         _teams = await dbContext.Teams
             .AsNoTracking()
             .Where(t => t.TournamentId == _config.Id)
@@ -469,6 +509,7 @@
             entity.FeaturedStatsLabel = _config.FeaturedStatsLabel;
 
             await dbContext.SaveChangesAsync();
+            RememberSavedArchiveBlockers();
             Snackbar.Add("Tournament saved.", Severity.Success);
         }
         finally
@@ -477,11 +518,76 @@
         }
     }
 
+    const string ArchiveBlockedMessage = "Turn off Active and Stats featured, then save, before archiving.";
+
+    bool _archiving;
+    bool _savedIsActive;
+    bool _savedIsStatsFeatured;
+
+    // The server refuses to archive based on saved values, so unsaved toggles MUST NOT enable the button.
+    bool CanArchive => _config is not null && !_savedIsActive && !_savedIsStatsFeatured;
+
+    void RememberSavedArchiveBlockers()
+    {
+        _savedIsActive = _config!.IsActive;
+        _savedIsStatsFeatured = _config.IsStatsFeatured;
+    }
+
+    async Task ArchiveAsync()
+    {
+        if (_config is null || _archiving)
+        {
+            return;
+        }
+
+        var name = DisplayName;
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Archive tournament",
+            $"Archive {name}? It and its games, teams, players and stats disappear from the site and the admin until you restore it. Unsaved changes on this page are discarded.",
+            yesText: "Archive",
+            cancelText: "Cancel");
+        if (confirmed is not true)
+        {
+            return;
+        }
+
+        _archiving = true;
+        try
+        {
+            await TournamentService.ArchiveAsync(_config.Id);
+            Snackbar.Add($"{name} archived.", Severity.Success);
+        }
+        catch (TournamentArchiveBlockedException e)
+        {
+            Snackbar.Add($"Can't archive: {e.Reason}.", Severity.Error);
+            return;
+        }
+        catch (EntityNotFoundException)
+        {
+            Snackbar.Add($"{name} no longer exists or is already archived.", Severity.Info);
+        }
+        catch (Exception e)
+        {
+            Logger.LogError(e, "Failed to archive tournament {TournamentId}", _config.Id);
+            Snackbar.Add($"Couldn't archive {name}. Try again.", Severity.Error);
+            return;
+        }
+        finally
+        {
+            _archiving = false;
+        }
+
+        await TournamentState.ResetCurrentAsync();
+    }
+
     private async Task LoadDashboardAsync()
     {
         var current = await TournamentState.GetCurrentAsync();
         if (current is null)
         {
+            _tournament = null;
+            _loading = false;
+            StateHasChanged();
             return;
         }
 

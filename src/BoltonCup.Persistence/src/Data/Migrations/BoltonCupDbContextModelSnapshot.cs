@@ -2814,6 +2814,12 @@ namespace BoltonCup.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_archived");
+
                     b.Property<bool>("IsPaymentOpen")
                         .HasColumnType("boolean")
                         .HasColumnName("is_payment_open");
