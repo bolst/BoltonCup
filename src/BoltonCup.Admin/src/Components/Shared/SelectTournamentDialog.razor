@@ -1,13 +1,13 @@
 @using BoltonCup.Admin.Services
 @inject TournamentStateService TournamentState
+@inject IDialogService DialogService
 
 <MudDialog ContentClass="pa-0">
     <TitleContent>
         <div class="d-flex align-center justify-space-between flex-wrap" style="gap: 12px;">
             <MudText Typo="Typo.h6">Select a tournament</MudText>
-            @* TODO: wire up creating a new tournament. *@
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Rounded.Add" Disabled>
+                       StartIcon="@Icons.Material.Rounded.Add" OnClick="CreateAsync">
                 New tournament
             </MudButton>
         </div>
@@ -34,6 +34,11 @@
                     <div class="d-flex align-center gap-2">
                         <BoltonCupImage Src="@context.Logo" Width="32" />
                         <MudLink Color="Color.Info" Underline="Underline.Always" OnClick="@(() => Select(context))">@context.Name</MudLink>
+                        @if (!context.IsVisible)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                     Icon="@Icons.Material.Rounded.VisibilityOff">Hidden</MudChip>
+                        }
                     </div>
                 </MudTd>
                 <MudTd DataLabel="Date">@FormatDate(context)</MudTd>
@@ -84,6 +89,24 @@
     private void Select(Tournament tournament) => Dialog.Close(DialogResult.Ok(tournament));
 
     private void Cancel() => Dialog.Cancel();
+
+    async Task CreateAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+
+        var dialog = await DialogService.ShowAsync<CreateTournamentDialog>(null, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: Tournament created })
+        {
+            TournamentState.InvalidateTournaments();
+            Dialog.Close(DialogResult.Ok(created));
+        }
+    }
 
     /// <summary>Formats a tournament's dates, e.g. "Jul. 10-12/26".</summary>
     private static string FormatDate(Tournament tournament)

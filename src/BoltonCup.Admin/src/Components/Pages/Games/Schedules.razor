@@ -7,23 +7,24 @@
     T="Game"
     @ref="@_dataGrid"
     NewItemFunc="NewItemFunc"
+    CreateWithForm
     Include="x => x.Include(p => p.Goals).Include(p => p.Penalties).Include(p => p.Referees)"
     TournamentFilter="id => x => x.TournamentId == id"
     Comparer="_comparer">
     <Columns>
         <ForeignColumn Title="Home" Property="x => x.HomeTeam" PropertySetter="(game, team) => game.HomeTeam = team" 
-                       EqualityComparer="new TeamComparer()!" ImageSrcFunc="x => x.Logo"
+                       EqualityComparer="new TeamComparer()!" ImageSrcFunc="x => x.Logo" Required="false"
                        Filter="@(x => (y => y.TournamentId == x.TournamentId))"/>
         <ForeignColumn Title="Away" Property="x => x.AwayTeam" PropertySetter="(game, team) => game.AwayTeam = team" 
-                       EqualityComparer="new TeamComparer()!" ImageSrcFunc="x => x.Logo"
+                       EqualityComparer="new TeamComparer()!" ImageSrcFunc="x => x.Logo" Required="false"
                        Filter="@(x => (y => y.TournamentId == x.TournamentId))"/>
         <DateTimePickerColumn Title="Date" Property="x => x.GameTime" />
         <EnumColumn Title="Type" Property="x => x.GameType"/>
         <EnumColumn Title="State" Property="x => x.GameState" />
-        <PropertyColumn Title="Home placeholder" Property="x => x.HomeTeamPlaceholder"/>
-        <PropertyColumn Title="Away placeholder" Property="x => x.AwayTeamPlaceholder"/>
-        <PropertyColumn Title="Venue" Property="x => x.Venue"/>
-        <PropertyColumn Title="Rink" Property="x => x.Rink"/>
+        <PropertyColumn Title="Home placeholder" Property="x => x.HomeTeamPlaceholder" Required="false"/>
+        <PropertyColumn Title="Away placeholder" Property="x => x.AwayTeamPlaceholder" Required="false"/>
+        <PropertyColumn Title="Venue" Property="x => x.Venue" Required="false"/>
+        <PropertyColumn Title="Rink" Property="x => x.Rink" Required="false"/>
         <TemplateColumn Title="Officials" Sortable="false" Editable="false">
             <CellTemplate>
                 <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Info"

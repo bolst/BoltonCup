@@ -9,7 +9,7 @@ using MudBlazor;
 namespace BoltonCup.Admin.Components.Shared;
 
 public abstract partial class InputColumnBase<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T, TProperty>
-    : Column<T>
+    : Column<T>, ICreateFormColumn
     where T : class
 {
     string? _propertyName;
@@ -33,6 +33,14 @@ public abstract partial class InputColumnBase<[DynamicallyAccessedMembers(Dynami
         base.OnInitialized();
         EditTemplate = EntityEditTemplate;
     }
+
+    /// <summary>True when the template renders in the create dialog rather than a grid cell.</summary>
+    protected bool IsInCreateForm(CellContext<T> context) => EntityDataGrid?.IsDraft(context.Item) is true;
+
+    protected Variant FieldVariant(CellContext<T> context)
+        => IsInCreateForm(context)
+            ? Variant.Outlined
+            : Variant.Text;
 
     protected override void OnParametersSet()
     {

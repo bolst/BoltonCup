@@ -44,6 +44,6 @@
             item = item?.ToEst();
 
         return @<MudDatePicker Date="item" DateChanged="d => SetDateTime(context.Item, item, d)"
-                               IconSize="Size.Small" Margin="Margin.Dense" Underline="false" Rounded Editable />;
+                               IconSize="Size.Small" Margin="Margin.Dense" Variant="FieldVariant(context)" Underline="false" Rounded Editable />;
     }
 }

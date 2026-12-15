@@ -1059,6 +1059,7 @@ class BoltonCupDbContext(DbContextOptions<BoltonCupDbContext> options)
             entity.Property(e => e.EndDate).HasColumnName("end_date");
             entity.Property(e => e.WinningTeamId).HasColumnName("winning_team_id");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.IsVisible).HasColumnName("is_visible");
             entity.Property(e => e.IsRegistrationOpen).HasColumnName("is_registration_open");
             entity.Property(e => e.IsPaymentOpen).HasColumnName("is_payment_open");
             entity.Property(e => e.IsPlayerInfoOpen).HasColumnName("is_player_info_open");

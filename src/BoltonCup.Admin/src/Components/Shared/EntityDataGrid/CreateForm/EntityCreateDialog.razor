@@ -1,0 +1,39 @@
+@namespace BoltonCup.Admin.Components.Shared
+@typeparam T where T : class
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form">
+            <MudStack Spacing="3">
+                @foreach (var field in _fields)
+                {
+                    <div>
+                        <MudText Typo="Typo.subtitle2">@field.Column.Title</MudText>
+                        @if (field.Accessor is { IsString: true } stringAccessor)
+                        {
+                            <MudTextField T="string" Value="@stringAccessor.GetString(Item)" ValueChanged="@(v => stringAccessor.SetString(Item, v))"
+                                          Required="@field.Column.Required" RequiredError="@($"{field.Column.Title} is required")"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate />
+                        }
+                        else if (field.Accessor is { IsNumber: true } numberAccessor)
+                        {
+                            <MudNumericField T="double?" Value="@numberAccessor.GetNumber(Item)" ValueChanged="@(v => numberAccessor.SetNumber(Item, v))"
+                                             Required="@field.Column.Required" RequiredError="@($"{field.Column.Title} is required")"
+                                             Variant="Variant.Outlined" Margin="Margin.Dense" Immediate />
+                        }
+                        else if (field.Column.EditTemplate is not null)
+                        {
+                            @field.Column.EditTemplate(_cellContext)
+                        }
+                    </div>
+                }
+            </MudStack>
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="_saving">
+            @(_saving ? "Creating…" : "Create")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

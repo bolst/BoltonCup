@@ -110,6 +110,15 @@
                             <MudItem xs="12" sm="6" md="4">
                                 <MudPaper Elevation="0" Class="pa-3 rounded d-flex align-center justify-space-between config-toggle-tile">
                                     <div>
+                                        <MudText Typo="Typo.body2">Visible</MudText>
+                                        <MudText Typo="Typo.caption" Style="opacity:.6;">Show on the public site</MudText>
+                                    </div>
+                                    <MudSwitch @bind-Value="_config.IsVisible" Color="Color.Primary" />
+                                </MudPaper>
+                            </MudItem>
+                            <MudItem xs="12" sm="6" md="4">
+                                <MudPaper Elevation="0" Class="pa-3 rounded d-flex align-center justify-space-between config-toggle-tile">
+                                    <div>
                                         <MudText Typo="Typo.body2">Registration open</MudText>
                                         <MudText Typo="Typo.caption" Style="opacity:.6;">Accept new sign-ups</MudText>
                                     </div>
@@ -445,6 +454,7 @@
             entity.StartDate = _config.StartDate;
             entity.EndDate = _config.EndDate;
             entity.IsActive = _config.IsActive;
+            entity.IsVisible = _config.IsVisible;
             entity.IsRegistrationOpen = _config.IsRegistrationOpen;
             entity.IsPaymentOpen = _config.IsPaymentOpen;
             entity.IsPlayerInfoOpen = _config.IsPlayerInfoOpen;

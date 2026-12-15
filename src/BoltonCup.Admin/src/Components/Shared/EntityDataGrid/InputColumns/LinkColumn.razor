@@ -31,6 +31,6 @@
         
         return @<MudTextField T="string?" Value="@item" ValueChanged="v => SetProperty(context.Item, v)"
                               Adornment="adornment" AdornmentIcon="@Icons.Material.Rounded.Link" AdornmentColor="Color.Info"
-                              OnAdornmentClick="_ => OpenLink(item)" IconSize="Size.Small" Margin="Margin.Dense" Underline="false" />;
+                              OnAdornmentClick="_ => OpenLink(item)" IconSize="Size.Small" Margin="Margin.Dense" Variant="FieldVariant(context)" Underline="false" />;
     }
 }

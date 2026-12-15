@@ -6,6 +6,7 @@
     @ref="@_dataGrid"
     T="Core.BracketChallenge.Event"
     NewItemFunc="NewItemFunc"
+    CreateWithForm
     SearchBy="x => x.Title"
     Include="@(x => x.Include(p => p.Registrations))"
     Comparer="_comparer">
@@ -13,8 +14,8 @@
         <PropertyColumn Title="Id" Property="x => x.Id" Editable="false" />
         <PropertyColumn Title="Title" Property="x => x.Title" />
         <LinkColumn Title="Link" Property="x => x.Link" />
-        <PropertyColumn Title="Password" Property="x => x.Password" />
-        <PropertyColumn Title="Fee" Property="x => x.Fee" />
+        <PropertyColumn Title="Password" Property="x => x.Password" Required="false" />
+        <PropertyColumn Title="Fee" Property="x => x.Fee" Required="false" />
         <BoolColumn Title="Is Open" Property="x => x.IsOpen" />
         <DatePickerColumn Title="Registration Close" Property="x => x.RegistrationCloseDate" />
         <ImageColumn T="Core.BracketChallenge.Event" Title="Logo" 

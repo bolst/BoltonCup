@@ -56,6 +56,9 @@ sealed class TournamentStateService : IDisposable
         return _tournaments;
     }
 
+    /// <summary>Drops the cached tournament list so the next read includes newly created tournaments.</summary>
+    public void InvalidateTournaments() => _tournaments = null;
+
     public async Task<Tournament?> GetCurrentAsync(CancellationToken cancellationToken = default)
     {
         if (_current is not null)

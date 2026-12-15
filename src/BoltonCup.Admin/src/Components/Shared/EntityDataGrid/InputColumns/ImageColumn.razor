@@ -1,14 +1,27 @@
 @namespace BoltonCup.Admin.Components.Shared
 @typeparam T where T : class
 @inherits InputColumnBase<T, string?>
+@inject IDialogService DialogService
 
 @code {
     
     [Parameter]
     public EventCallback<ImageUploadResult<T>> OnImageUploaded { get; set; }
 
-    private Task HandleImageUpload(T item, string? newKey)
-        => OnImageUploaded.InvokeAsync(new ImageUploadResult<T>(item, newKey));
+    // The create dialog's chosen image, shown as a preview until Create commits it.
+    (T Item, string Key)? _draftUpload;
+
+    Task HandleImageUpload(T item, string? newKey)
+    {
+        // Upload handlers commit the image under the row id, so a draft's upload waits until Create saves it.
+        if (EntityDataGrid?.IsDraft(item) is true)
+        {
+            EntityDataGrid.RunAfterDraftCreated(this, saved => OnImageUploaded.InvokeAsync(new ImageUploadResult<T>(saved, newKey)));
+            return Task.CompletedTask;
+        }
+
+        return OnImageUploaded.InvokeAsync(new ImageUploadResult<T>(item, newKey));
+    }
     
     protected override void OnInitialized()
     {
@@ -25,8 +38,48 @@
         }
 
         var item = property as string;
+        if (IsInCreateForm(context))
+        {
+            return CreateFormTemplate(context.Item, DraftUploadKey(context.Item) ?? item);
+        }
+
         return @<div class="mud-width-full d-flex flex-column align-center justify-center">
                    <BoltonCupImage Src="@item" SrcChanged="t => HandleImageUpload(context.Item, t)" Height="24" Editable="Editable" />
                </div>;
+    }
+
+    string? DraftUploadKey(T item)
+        => _draftUpload is { } upload && ReferenceEquals(upload.Item, item)
+            ? upload.Key
+            : null;
+
+    // A blank grid image is an invisible target, so the form shows a preview and an explicit button.
+    RenderFragment CreateFormTemplate(T item, string? src)
+        => @<div class="d-flex flex-row align-center gap-3">
+               @if (!string.IsNullOrEmpty(src))
+               {
+                   <BoltonCupImage Src="@src" Height="64" ObjectFit="ObjectFit.Contain" Editable="false" />
+               }
+               <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Rounded.Upload" Size="Size.Small"
+                          OnClick="@(() => UploadDraftImageAsync(item, src))">
+                   @(string.IsNullOrEmpty(src) ? "Upload image" : "Change image")
+               </MudButton>
+           </div>;
+
+    async Task UploadDraftImageAsync(T item, string? currentSrc)
+    {
+        var dialog = await DialogService.ShowAsync<EditImageDialog>("Edit Image", new DialogParameters<EditImageDialog>
+        {
+            { x => x.Src, currentSrc },
+        });
+        var result = await dialog.Result;
+        if (result?.Data is not string newKey)
+        {
+            return;
+        }
+
+        _draftUpload = (item, newKey);
+        await HandleImageUpload(item, newKey);
+        EntityDataGrid?.NotifyDraftRender(item);
     }
 }

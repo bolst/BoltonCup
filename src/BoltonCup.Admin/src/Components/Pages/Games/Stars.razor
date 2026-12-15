@@ -5,6 +5,7 @@
     @ref="@_dataGrid"
     T="GameStar"
     NewItemFunc="NewItemFunc"
+    CreateWithForm
     Include="@_includes"
     SearchBy="x => x.Player.Account.FirstName + ' ' + x.Player.Account.LastName"
     TournamentFilter="id => x => x.Game.TournamentId == id"

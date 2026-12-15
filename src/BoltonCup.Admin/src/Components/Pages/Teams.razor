@@ -12,6 +12,7 @@
     @ref="@_dataGrid"
     T="Team"
     NewItemFunc="NewItemFunc"
+    CreateWithForm
     SearchBy="x => x.Name"
     TournamentFilter="id => x => x.TournamentId == id"
     Include="@(x => x.Include(t => t.Franchise))"
