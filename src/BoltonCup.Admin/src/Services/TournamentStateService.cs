@@ -56,8 +56,50 @@ sealed class TournamentStateService : IDisposable
         return _tournaments;
     }
 
+    /// <summary>Lists archived tournaments, which the archived-tournament query filter hides from every other read.</summary>
+    public async Task<IReadOnlyList<Tournament>> GetArchivedTournamentsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Tournaments
+            .IgnoreQueryFilters([QueryFilters.ArchivedTournament])
+            .AsNoTracking()
+            .Where(t => t.IsArchived)
+            .OrderByDescending(t => t.StartDate ?? DateTime.MinValue)
+            .ThenBy(t => t.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     /// <summary>Drops the cached tournament list so the next read includes newly created tournaments.</summary>
     public void InvalidateTournaments() => _tournaments = null;
+
+    /// <summary>
+    /// Re-resolves the current tournament once it is no longer listed, e.g. after archiving it. Its id in the URL
+    /// and localStorage no longer matches a listed tournament, so resolution falls through to the active or first one.
+    /// </summary>
+    public async Task ResetCurrentAsync(CancellationToken cancellationToken = default)
+    {
+        _current = null;
+        _tournaments = null;
+        var current = await GetCurrentAsync(cancellationToken);
+        if (current is not null)
+        {
+            await WriteStoredIdAsync(current.Id, cancellationToken);
+        }
+
+        // A null value removes the parameter, so an empty list doesn't leave the archived id in the URL.
+        _navigation.NavigateTo(_navigation.GetUriWithQueryParameter(QueryParam, current?.Id), replace: true);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Drops the cached tournament list and raises <see cref="Changed"/>, so open pages reload after the list
+    /// changes without the current tournament changing, e.g. after an unarchive.
+    /// </summary>
+    public void NotifyTournamentsChanged()
+    {
+        _tournaments = null;
+        Changed?.Invoke();
+    }
 
     public async Task<Tournament?> GetCurrentAsync(CancellationToken cancellationToken = default)
     {

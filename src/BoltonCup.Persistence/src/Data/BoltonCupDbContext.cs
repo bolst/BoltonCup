@@ -1060,6 +1060,7 @@ class BoltonCupDbContext(DbContextOptions<BoltonCupDbContext> options)
             entity.Property(e => e.WinningTeamId).HasColumnName("winning_team_id");
             entity.Property(e => e.IsActive).HasColumnName("is_active");
             entity.Property(e => e.IsVisible).HasColumnName("is_visible");
+            entity.Property(e => e.IsArchived).HasColumnName("is_archived").HasDefaultValue(false);
             entity.Property(e => e.IsRegistrationOpen).HasColumnName("is_registration_open");
             entity.Property(e => e.IsPaymentOpen).HasColumnName("is_payment_open");
             entity.Property(e => e.IsPlayerInfoOpen).HasColumnName("is_player_info_open");
@@ -1329,6 +1330,8 @@ class BoltonCupDbContext(DbContextOptions<BoltonCupDbContext> options)
             entity.Property(e => e.Label).HasColumnName("label");
             entity.Property(e => e.ContentType).HasColumnName("content_type");
         });
+
+        ArchivedTournamentFilters.Apply(modelBuilder);
 
         // Audit columns are shared by every EntityBase subclass
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

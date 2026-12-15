@@ -257,7 +257,10 @@ sealed class FranchiseService(
 
         var franchise = await db.Franchises.FirstOrDefaultAsync(f => f.Id == id, cancellationToken)
             ?? throw new EntityNotFoundException(nameof(Franchise), id);
-        if (await db.Teams.AnyAsync(t => t.FranchiseId == id, cancellationToken))
+        // Teams in archived tournaments still reference the franchise, so they count too.
+        if (await db.Teams
+                .IgnoreQueryFilters([QueryFilters.ArchivedTournament])
+                .AnyAsync(t => t.FranchiseId == id, cancellationToken))
         {
             throw new InvalidOperationException($"Franchise {id} still has teams; move or merge them first.");
         }
@@ -336,7 +339,9 @@ sealed class FranchiseService(
 
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
 
+        // Teams in archived tournaments move too; left behind, they would block deleting the source.
         var source = await db.Franchises
+            .IgnoreQueryFilters([QueryFilters.ArchivedTournament])
             .Include(f => f.Teams)
             .Include(f => f.Owners)
             .FirstOrDefaultAsync(f => f.Id == sourceId, cancellationToken)

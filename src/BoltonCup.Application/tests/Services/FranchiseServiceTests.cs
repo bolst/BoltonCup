@@ -90,6 +90,9 @@ public class FranchiseServiceTests
         ProfilePicture = null,
     };
 
+    /// <summary>A scoreless game for stat rows to point at; the archive query filter hides stats without one.</summary>
+    static Game EmptyGame(int id, int tournamentId) => Game(id, homeId: null, awayId: null, homeGoals: 0, awayGoals: 0, tournamentId: tournamentId);
+
     async Task SeedAsync(Action<BoltonCupDbContext> seed)
     {
         await using var db = await _factory.CreateDbContextAsync();
@@ -215,6 +218,8 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.AddRange(Tournament(1), Tournament(2));
+            db.Games.AddRange(EmptyGame(1, tournamentId: 1), EmptyGame(2, tournamentId: 1), EmptyGame(3, tournamentId: 2));
             db.Franchises.Add(Franchise(1));
             db.Teams.AddRange(Team(10, 1, 1), Team(20, 1, 2));
             db.SkaterStats.AddRange(
@@ -243,6 +248,8 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
+            db.Games.AddRange(EmptyGame(1, tournamentId: 1), EmptyGame(2, tournamentId: 1));
             db.Franchises.AddRange(Franchise(1), Franchise(2));
             db.Teams.AddRange(Team(10, 1, 1), Team(11, 2, 1));
             db.SkaterStats.AddRange(
@@ -262,6 +269,8 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.AddRange(Tournament(1), Tournament(2));
+            db.Games.AddRange(EmptyGame(1, tournamentId: 1), EmptyGame(2, tournamentId: 2), EmptyGame(3, tournamentId: 2), EmptyGame(4, tournamentId: 2), EmptyGame(5, tournamentId: 2));
             db.Franchises.Add(Franchise(1));
             db.Teams.AddRange(Team(10, 1, 1), Team(20, 1, 2));
             db.GoalieStats.AddRange(
@@ -293,6 +302,8 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
+            db.Games.AddRange(EmptyGame(1, tournamentId: 1), EmptyGame(2, tournamentId: 1));
             db.Franchises.Add(Franchise(1));
             db.Teams.Add(Team(10, 1, 1));
             db.GoalieStats.AddRange(
@@ -311,6 +322,8 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
+            db.Games.AddRange(EmptyGame(1, tournamentId: 1), EmptyGame(2, tournamentId: 1));
             db.Franchises.Add(Franchise(1));
             db.Teams.Add(Team(10, 1, 1));
             db.GoalieStats.AddRange(
@@ -330,6 +343,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.AddRange(Tournament(1), Tournament(2), Tournament(3));
             db.Accounts.AddRange(Account(1), Account(2), Account(3));
             var source = Franchise(1, "Source");
             source.Owners.Add(db.Accounts.Local.Single(a => a.Id == 1));
@@ -359,6 +373,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
             db.Franchises.AddRange(Franchise(1), Franchise(2));
             db.Teams.AddRange(Team(10, 1, 1), Team(11, 2, 1));
         });
@@ -374,6 +389,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
             db.Franchises.Add(Franchise(1));
             db.Teams.Add(Team(10, 1, 1));
         });
@@ -391,6 +407,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
             db.Accounts.Add(Account(1));
             var source = Franchise(1);
             source.Owners.Add(db.Accounts.Local.Single());
@@ -412,6 +429,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.AddRange(Tournament(1), Tournament(2), Tournament(3));
             db.Franchises.AddRange(Franchise(1), Franchise(2));
             db.Teams.AddRange(Team(10, 1, 1), Team(20, 1, 2), Team(30, 2, 3));
         });
@@ -429,6 +447,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
             db.Franchises.Add(Franchise(1));
             db.Teams.Add(Team(10, 1, 1));
         });
@@ -443,6 +462,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.Add(Tournament(1));
             db.Franchises.Add(Franchise(1));
             db.Teams.Add(Team(10, 1, 1));
         });
@@ -617,6 +637,7 @@ public class FranchiseServiceTests
     {
         await SeedAsync(db =>
         {
+            db.Tournaments.AddRange(Tournament(1), Tournament(2));
             db.Accounts.Add(Account(1));
             var source = Franchise(1);
             source.Owners.Add(db.Accounts.Local.Single());

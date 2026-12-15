@@ -11,6 +11,7 @@ public class Tournament : EntityBase
     public int? WinningTeamId { get; set; }
     public bool IsActive { get; set; }
     public bool IsVisible { get; set; }
+    public bool IsArchived { get; set; }
     public bool IsRegistrationOpen { get; set; }
     public bool IsPaymentOpen { get; set; }
     public bool IsPlayerInfoOpen { get; set; }
