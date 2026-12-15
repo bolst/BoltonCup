@@ -5,14 +5,23 @@
 #   dotnet dev-certs https --trust
 #
 # Usage:
-#   docker compose -f docker/webapi.yml -f docker/dev-stack.yml up -d
+#   docker compose --env-file .env -f docker/webapi.yml -f docker/dev-stack.yml up -d --build
 #
-# The cloudflared edge service stays off (it is in the "edge" profile). The API joins the external
-# boltoncup-db network: start docker/postgres.yml first, or run `docker network create boltoncup-db`
-# once if you use a database elsewhere.
+# --build rebuilds WebAPI and Auth from your working tree, so the API always matches the schema your
+# migrations expect. The API image is tagged :dev so it never replaces a pulled :latest.
+# --env-file is required: Compose looks for .env beside the first file (docker/), not the repo root.
+# The cloudflared edge service stays off (it is in the "edge" profile). The dev stack creates the
+# boltoncup-db network itself if missing, so it runs with or without docker/postgres.yml.
+
+# Without a project name Compose uses the folder name ("docker"), which other repos also use.
+name: boltoncup-dev
 
 services:
   webapi:
+    image: bolst/boltoncup-webapi:dev
+    build:
+      context: ../src
+      dockerfile: BoltonCup.WebAPI/src/Dockerfile
     ports:
       - "${WEBAPI_HTTPS_PORT:-7159}:8081"
     volumes:
@@ -36,3 +45,8 @@ services:
       BOLTONCUP_API_BASE_URL: https://localhost:7159/
       BOLTONCUP_AUTH_BASE_URL: https://localhost:7269/
       BOLTONCUP_WEB_BASE_URL: https://localhost:7266/
+
+networks:
+  db:
+    name: boltoncup-db
+    external: false
