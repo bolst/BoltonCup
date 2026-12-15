@@ -37,6 +37,9 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     readonly List<Func<IQueryable<T>, IQueryable<T>>> _includeQueries = [];
 
+    // MudDataGrid stores whatever a load returns, even a load it cancelled that finishes after a newer one.
+    GridData<T> _lastGridData = new GridData<T>();
+
     // The item open in the create dialog. Column edits to it re-render the dialog instead of being tracked.
     T? _draftItem;
 
@@ -263,16 +266,18 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
             await OnServerReload.InvokeAsync(dbContext);
 
-            return new GridData<T>
+            _lastGridData = new GridData<T>
             {
                 Items = items,
                 TotalItems = data.Total,
             };
+            return _lastGridData;
         }
         catch (Exception e)
         when (e is OperationCanceledException or ObjectDisposedException)
         {
-            return new GridData<T>();
+            // Returning the newest completed result keeps a cancelled load from blanking the grid.
+            return _lastGridData;
         }
     }
 

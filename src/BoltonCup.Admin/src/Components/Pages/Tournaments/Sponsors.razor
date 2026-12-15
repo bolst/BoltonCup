@@ -71,11 +71,6 @@
         }
         TournamentId = current.Id;
 
-        if (_dataGrid is not null)
-        {
-            await _dataGrid.ReloadAsync();
-        }
-
         _otherTournaments = await DbContext.Tournaments
             .Where(t => t.Id != TournamentId)
             .Include(t => t.Sponsors)
