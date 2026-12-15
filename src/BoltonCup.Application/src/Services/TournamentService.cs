@@ -20,6 +20,7 @@ class TournamentService : ITournamentService
 
     public async Task<IPagedList<Tournament>> GetAllAsync(GetTournamentsQuery query, CancellationToken cancellationToken = default) => await _dbContext.Tournaments
             .AsNoTracking()
+            .Where(e => e.IsVisible)
             .ConditionalWhere(e => e.IsRegistrationOpen == query.RegistrationOpen!.Value, query.RegistrationOpen.HasValue)
             .Include(e => e.Games)
             .Include(e => e.Teams)
@@ -37,7 +38,7 @@ class TournamentService : ITournamentService
                 .Where(s => s.IsActive)
                 .OrderBy(s => s.SortKey)
             )
-            .FirstOrDefaultAsync(e => e.Id == id, cancellationToken: cancellationToken);
+            .FirstOrDefaultAsync(e => e.Id == id && e.IsVisible, cancellationToken: cancellationToken);
 
     public async Task<Tournament?> GetActiveAsync(CancellationToken cancellationToken = default) => await _dbContext.Tournaments
             .AsNoTracking()
@@ -49,11 +50,11 @@ class TournamentService : ITournamentService
                 .Where(s => s.IsActive)
                 .OrderBy(s => s.SortKey)
             )
-            .FirstOrDefaultAsync(e => e.IsActive, cancellationToken: cancellationToken);
+            .FirstOrDefaultAsync(e => e.IsActive && e.IsVisible, cancellationToken: cancellationToken);
 
     public async Task<Tournament?> GetFeaturedStatsAsync(CancellationToken cancellationToken = default) => await _dbContext.Tournaments
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.IsStatsFeatured, cancellationToken);
+            .FirstOrDefaultAsync(t => t.IsStatsFeatured && t.IsVisible, cancellationToken);
 
     public Task UpdateLogoAsync(int tournamentId, string tempKey, CancellationToken cancellationToken = default) => _storageService.UpdateAssetAsync<Tournament>(
             _dbContext,

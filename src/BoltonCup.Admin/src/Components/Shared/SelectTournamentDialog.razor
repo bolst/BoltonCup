@@ -34,6 +34,11 @@
                     <div class="d-flex align-center gap-2">
                         <BoltonCupImage Src="@context.Logo" Width="32" />
                         <MudLink Color="Color.Info" Underline="Underline.Always" OnClick="@(() => Select(context))">@context.Name</MudLink>
+                        @if (!context.IsVisible)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                     Icon="@Icons.Material.Rounded.VisibilityOff">Hidden</MudChip>
+                        }
                     </div>
                 </MudTd>
                 <MudTd DataLabel="Date">@FormatDate(context)</MudTd>

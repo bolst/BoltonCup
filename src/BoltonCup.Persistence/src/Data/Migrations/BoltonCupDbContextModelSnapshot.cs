@@ -2834,6 +2834,10 @@ namespace BoltonCup.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_trading_open");
 
+                    b.Property<bool>("IsVisible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_visible");
+
                     b.Property<DateTime?>("LastModified")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_modified");
