@@ -10,7 +10,7 @@ using MudBlazor;
 
 namespace BoltonCup.Admin.Components.Shared;
 
-public partial class ForeignColumn<T, TEntity> : Column<T>
+public partial class ForeignColumn<T, TEntity> : Column<T>, ICreateFormColumn
     where T : EntityBase
     where TEntity : EntityBase
 {
@@ -76,6 +76,11 @@ public partial class ForeignColumn<T, TEntity> : Column<T>
 
     public override string? PropertyName
         => _entityName;
+
+    Variant FieldVariant(CellContext<T> context)
+        => ParentGrid.IsDraft(context.Item)
+            ? Variant.Outlined
+            : Variant.Text;
 
     protected override object? CellContent(T item)
     {
@@ -207,6 +212,7 @@ public partial class ForeignColumn<T, TEntity> : Column<T>
         _options = await dbSet
             .Order()
             .ToListAsync();
+        ParentGrid.NotifyDraftRender(context.Item);
     }
 
     async Task OnValueChangedAsync(T item, TEntity? newValue)

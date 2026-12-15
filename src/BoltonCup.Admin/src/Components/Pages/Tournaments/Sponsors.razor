@@ -13,6 +13,7 @@
     SearchBy="x => x.Name"
     TournamentFilter="id => x => x.TournamentId == id"
     NewItemFunc="@(() => Task.FromResult(new TournamentSponsor { TournamentId = TournamentId })!)"
+    CreateWithForm
     Comparer="_comparer">
     <ActionMenu>
         <MudMenu Label="Copy from">

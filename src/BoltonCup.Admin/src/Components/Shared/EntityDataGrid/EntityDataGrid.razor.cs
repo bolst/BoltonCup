@@ -37,6 +37,13 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     readonly List<Func<IQueryable<T>, IQueryable<T>>> _includeQueries = [];
 
+    // The item open in the create dialog. Column edits to it re-render the dialog instead of being tracked.
+    T? _draftItem;
+
+    // Work that needs the draft's database id, such as committing an uploaded image. Keyed by the
+    // column that queued it, so a later upload replaces an earlier one.
+    readonly Dictionary<object, Func<T, Task>> _afterDraftCreated = [];
+
     public EntityDataGrid()
     {
         _cts = new CancellationTokenSource();
@@ -65,6 +72,12 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     [Inject]
     internal ILogger<EntityDataGrid<T>> Logger { get; set; } = null!;
+
+    [Inject]
+    internal IDialogService DialogService { get; set; } = null!;
+
+    /// <summary>Raised when a column edits the item open in the create dialog.</summary>
+    public event Action? DraftChanged;
 
     protected override void OnInitialized()
     {
@@ -129,6 +142,13 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     [Parameter]
     public Func<Task<T?>>? NewItemFunc { get; set; }
+
+    /// <summary>
+    /// When set, the add button opens a dialog with a form built from the grid's columns, and Create
+    /// saves the new item at once, instead of adding an empty row to fill in and save later.
+    /// </summary>
+    [Parameter]
+    public bool CreateWithForm { get; set; }
 
     [Parameter]
     public Expression<Func<T, string?>>? SearchBy { get; set; }
@@ -235,7 +255,11 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
             var data = await dbSet
                 .ToPagedListAsync(query, cancellationToken);
-            var items = _changeTracker.NewItems.Concat(data.Items);
+            // Rows with pending edits keep showing the edited instance, so a reload never hides what Save will write.
+            var items = _changeTracker.NewItems.Concat(data.Items.Select(
+                item => _changeTracker.EditItems.TryGetValue(item, out var pending)
+                    ? pending
+                    : item));
 
             await OnServerReload.InvokeAsync(dbContext);
 
@@ -286,6 +310,12 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     Task<DataGridEditFormAction> OnItemEdited(T item)
     {
+        if (IsDraft(item))
+        {
+            NotifyDraftRender(item);
+            return Task.FromResult(DataGridEditFormAction.Close);
+        }
+
         _changeTracker.TrackEdit(item);
         return Task.FromResult(DataGridEditFormAction.Close);
     }
@@ -297,9 +327,57 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
             return;
         }
 
+        if (await TryPersistAsync(_changeTracker))
+        {
+            await _dataGrid.ReloadServerData();
+        }
+    }
+
+    /// <summary>
+    /// Saves one new item on its own, leaving the grid's pending changes unsaved. Returns false and
+    /// shows an error when the save fails.
+    /// </summary>
+    public async Task<bool> CreateItemAsync(T item)
+    {
+        if (ReadOnly)
+        {
+            return false;
+        }
+
+        var tracker = new ChangeTracker<T>(Comparer);
+        tracker.TrackNew(item);
+        if (!await TryPersistAsync(tracker))
+        {
+            return false;
+        }
+
+        await RunAfterCreatedAsync(item);
+        await _dataGrid.ReloadServerData();
+        return true;
+    }
+
+    // The item is already saved, so a failed step is reported but does not fail the create.
+    async Task RunAfterCreatedAsync(T item)
+    {
+        foreach (var step in _afterDraftCreated.Values)
+        {
+            try
+            {
+                await step(item);
+            }
+            catch (Exception e)
+            {
+                Logger.LogError(e, "A step after creating {EntityType} failed", typeof(T).Name);
+                Snackbar.Add("The item was created, but part of it could not be saved. Check it in the grid.", Severity.Warning);
+            }
+        }
+    }
+
+    async Task<bool> TryPersistAsync(ChangeTracker<T> tracker)
+    {
         try
         {
-            await PersistAsync();
+            await PersistAsync(tracker);
         }
         catch (DbUpdateException e) when (IsUniqueViolation(e))
         {
@@ -307,30 +385,30 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
             // anything it computes (slugs, for one), so a single retry resolves the common race.
             try
             {
-                await PersistAsync();
+                await PersistAsync(tracker);
             }
             catch (DbUpdateException retry) when (IsUniqueViolation(retry))
             {
                 Logger.LogWarning(retry, "Save hit a unique constraint twice; pending changes kept for the user");
                 Snackbar.Add("A value must be unique and is already in use. Adjust it and save again.", Severity.Error);
-                return;
+                return false;
             }
         }
         catch (DbUpdateException e)
         {
             Logger.LogError(e, "Failed to save grid changes for {EntityType}", typeof(T).Name);
             Snackbar.Add("Changes could not be saved.", Severity.Error);
-            return;
+            return false;
         }
 
-        await _dataGrid.ReloadServerData();
+        return true;
     }
 
-    async Task PersistAsync()
+    async Task PersistAsync(ChangeTracker<T> tracker)
     {
         await using var dbContext = await CreateDbContext();
-        await OnSave.InvokeAsync(_changeTracker);
-        await _changeTracker.SaveChangesAsync(dbContext);
+        await OnSave.InvokeAsync(tracker);
+        await tracker.SaveChangesAsync(dbContext);
     }
 
     static bool IsUniqueViolation(DbUpdateException e) => e.InnerException is PostgresException { SqlState: "23505" };
@@ -362,9 +440,44 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
         }
 
         var newItem = await NewItemFunc();
-        if (newItem is not null)
+        if (newItem is null)
         {
-            AddNewItem(newItem);
+            return;
+        }
+
+        if (CreateWithForm)
+        {
+            await OpenCreateDialogAsync(newItem);
+            return;
+        }
+
+        AddNewItem(newItem);
+    }
+
+    async Task OpenCreateDialogAsync(T item)
+    {
+        _draftItem = item;
+        try
+        {
+            var dialog = await DialogService.ShowAsync<EntityCreateDialog<T>>(
+                "New item",
+                new DialogParameters<EntityCreateDialog<T>>
+                {
+                    { x => x.Grid, this },
+                    { x => x.DataGrid, _dataGrid },
+                    { x => x.Item, item },
+                },
+                new DialogOptions
+                {
+                    MaxWidth = MaxWidth.Small,
+                    FullWidth = true,
+                });
+            await dialog.Result;
+        }
+        finally
+        {
+            _draftItem = null;
+            _afterDraftCreated.Clear();
         }
     }
 
@@ -373,6 +486,27 @@ public partial class EntityDataGrid<[DynamicallyAccessedMembers(DynamicallyAcces
 
     /// <summary>Drops pending edits and deletes for matching rows, such as rows another action removed.</summary>
     public void DiscardPendingChanges(Predicate<T> match) => _changeTracker.Discard(match);
+
+    /// <summary>
+    /// Re-renders the create dialog when <paramref name="item"/> is its item. Columns call this after
+    /// changing what their edit template shows without changing the item, such as loading options.
+    /// </summary>
+    public void NotifyDraftRender(T item)
+    {
+        if (IsDraft(item))
+        {
+            DraftChanged?.Invoke();
+        }
+    }
+
+    /// <summary>True when <paramref name="item"/> is open in the create dialog and not yet saved.</summary>
+    public bool IsDraft(T item) => _draftItem is not null && ReferenceEquals(item, _draftItem);
+
+    /// <summary>
+    /// Queues work that needs the draft's database id; it runs once Create has saved the draft. A
+    /// later call with the same <paramref name="owner"/> replaces the earlier one.
+    /// </summary>
+    public void RunAfterDraftCreated(object owner, Func<T, Task> step) => _afterDraftCreated[owner] = step;
 
     public void AddNewItem(T item) => _changeTracker.TrackNew(item);
 

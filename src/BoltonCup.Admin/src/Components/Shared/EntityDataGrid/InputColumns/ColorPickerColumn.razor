@@ -19,6 +19,13 @@
         }
 
         var item = property as string;
+        if (IsInCreateForm(context))
+        {
+            // An unset colour draws nothing, so the form outlines the swatch to show where to click.
+            return @<SimpleColorPicker Text="@item" TextChanged="t => SetProperty(context.Item, t)" Width="120px"
+                                       Class="border border-solid mud-border-lines-default rounded pa-1" />;
+        }
+
         return @<SimpleColorPicker Text="@item" TextChanged="t => SetProperty(context.Item, t)" Width="80px" />;
     }
 }

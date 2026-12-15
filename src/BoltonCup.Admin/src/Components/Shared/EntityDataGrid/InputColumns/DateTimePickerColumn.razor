@@ -56,9 +56,9 @@
 
         return @<div class="d-flex flex-row align-center gap-1">
                    <MudDatePicker Date="@date?.Date" DateChanged="d => SetDate(context.Item, date, d)"
-                                  IconSize="Size.Small" Margin="Margin.Dense" Underline="false" Rounded Editable/>
+                                  IconSize="Size.Small" Margin="Margin.Dense" Variant="FieldVariant(context)" Underline="false" Rounded Editable/>
                    <MudTimePicker Time="@time" TimeChanged="@(t => SetTime(context.Item, date, t))"
-                                  IconSize="Size.Small" Margin="Margin.Dense" Underline="false" Rounded Editable
+                                  IconSize="Size.Small" Margin="Margin.Dense" Variant="FieldVariant(context)" Underline="false" Rounded Editable
                                   AmPm TimeFormat="h:mm tt" AutoClose />
                </div>;
     }
