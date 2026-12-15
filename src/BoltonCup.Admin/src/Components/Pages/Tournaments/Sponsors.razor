@@ -2,7 +2,7 @@
 @using System.Linq.Expressions
 @using BoltonCup.Admin.Services
 @inject IStorageService StorageService
-@inject BoltonCupDbContext DbContext
+@inject IDbContextFactory<BoltonCupDbContext> DbContextFactory
 @inject IAssetKeyGenerator AssetKeyGenerator
 @inject TournamentStateService TournamentState
 @implements IDisposable
@@ -71,7 +71,9 @@
         }
         TournamentId = current.Id;
 
-        _otherTournaments = await DbContext.Tournaments
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
+        _otherTournaments = await dbContext.Tournaments
+            .AsNoTracking()
             .Where(t => t.Id != TournamentId)
             .Include(t => t.Sponsors)
             .OrderBy(t => t.Name)
@@ -96,10 +98,14 @@
     
     private async Task UpdateLogo(ImageUploadResult<TournamentSponsor> result)
     {
-        if (string.IsNullOrEmpty(result.NewKey)) 
+        if (string.IsNullOrEmpty(result.NewKey))
+        {
             return;
+        }
+
+        await using var dbContext = await DbContextFactory.CreateDbContextAsync();
         await StorageService.UpdateAssetAsync<TournamentSponsor>(
-            DbContext,
+            dbContext,
             AssetKeyGenerator,
             ts => ts.Id == result.Item.Id,
             ts => ts.Logo,
